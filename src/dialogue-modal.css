@@ -1,0 +1,400 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1226;
+  color: #efe9dc;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Serif SC", "Hiragino Sans GB", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+canvas#dorm-canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Hover nameplate tooltip above pixel Miss Malfoy */
+#npc-tooltip {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(11, 22, 24, 0.78);
+  border: 1px solid rgba(217, 179, 102, 0.45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f3e4c3;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+#npc-tooltip.on {
+  opacity: 1;
+}
+
+/* Discreet bottom-left Lofi music pill */
+#lofi-bar {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(10, 18, 28, 0.62);
+  border: 1px solid rgba(217, 179, 102, 0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(242, 232, 212, 0.9);
+  font-size: 12px;
+}
+#lofi-bar button {
+  appearance: none;
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f2e4c6;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  transition: background 0.18s ease;
+}
+#lofi-bar button:hover { background: rgba(217, 179, 102, 0.25); }
+#lofi-bar .lofi-title {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+  padding: 0 4px;
+}
+
+/* Discreet bottom-right secondary summon button */
+#summon-btn {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 18;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(13, 34, 28, 0.72);
+  border: 1px solid rgba(217, 179, 102, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #f4e6c8;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  transition: background 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+#summon-btn:hover {
+  background: rgba(20, 56, 44, 0.86);
+  border-color: rgba(235, 200, 128, 0.72);
+  transform: translateY(-1px);
+}
+#summon-btn .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ad49a;
+  box-shadow: 0 0 8px rgba(90, 212, 154, 0.85);
+}
+
+/* =========================================================================
+   Floating 9:16 Digital Human Dialogue Viewport Overlay
+   ========================================================================= */
+#malfoy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 11, 24, 0.56);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+#malfoy-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.malfoy-stage {
+  position: relative;
+  height: min(88vh, 840px);
+  aspect-ratio: 9 / 16;
+  max-width: calc(100vw - 32px);
+  border-radius: 22px;
+  overflow: hidden;
+  background: #080d0b;
+  border: 1px solid rgba(217, 179, 102, 0.36);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 42px rgba(28, 92, 68, 0.22);
+  transform: scale(0.96);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#malfoy-overlay.open .malfoy-stage {
+  transform: scale(1);
+}
+
+.malfoy-stage .layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+}
+.malfoy-stage .layer.on { opacity: 1; }
+.malfoy-stage .live {
+  z-index: 3;
+  transition: opacity 0.4s ease;
+}
+.malfoy-stage .live video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.malfoy-stage .veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(6, 10, 14, 0.56) 0%, transparent 22%),
+    linear-gradient(to top, rgba(6, 10, 14, 0.78) 0%, transparent 32%);
+}
+
+/* Top bar: status pill + return-to-dorm button */
+.malfoy-top {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.malfoy-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(10, 16, 14, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 12px;
+  color: rgba(240, 234, 222, 0.94);
+}
+.malfoy-status .s-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5ad49a;
+  box-shadow: 0 0 8px rgba(90, 212, 154, 0.8);
+}
+.malfoy-status[data-state="connecting"] .s-dot {
+  background: #e3b857;
+  box-shadow: 0 0 8px rgba(227, 184, 87, 0.85);
+}
+.malfoy-status[data-state="live"] .s-dot {
+  background: #4ef09a;
+  box-shadow: 0 0 10px rgba(78, 240, 154, 0.95);
+}
+.malfoy-status[data-state="error"] .s-dot {
+  background: #e06b6b;
+}
+
+.malfoy-close {
+  appearance: none;
+  border: 1px solid rgba(217, 179, 102, 0.36);
+  background: rgba(10, 16, 18, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f3e4c3;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.malfoy-close:hover {
+  background: rgba(28, 56, 46, 0.84);
+  border-color: rgba(235, 200, 128, 0.72);
+}
+
+.malfoy-clip-tag {
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  z-index: 6;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(240, 232, 216, 0.52);
+  pointer-events: none;
+}
+
+.malfoy-caption {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 76px;
+  z-index: 6;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #f7eedc;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.88);
+  pointer-events: none;
+}
+
+/* Bottom floating glass input bar */
+.malfoy-bar {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 999px;
+  background: rgba(10, 16, 15, 0.66);
+  border: 1px solid rgba(217, 179, 102, 0.3);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.malfoy-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #f6efe0;
+  font-size: 13.5px;
+  padding: 4px 8px;
+}
+.malfoy-bar input::placeholder {
+  color: rgba(235, 224, 200, 0.52);
+}
+.malfoy-bar button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  height: 32px;
+  padding: 0 12px;
+  background: rgba(217, 179, 102, 0.22);
+  color: #f8ebd0;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+.malfoy-bar button:hover {
+  background: rgba(217, 179, 102, 0.38);
+}
+.malfoy-bar button.mic[aria-pressed="true"] {
+  background: rgba(78, 220, 148, 0.34);
+  color: #dcffec;
+}
+.malfoy-bar button.end {
+  background: rgba(214, 86, 86, 0.36);
+  color: #ffe2e2;
+}
+
+
+/* Waiting (amber pulse) & Speaking (warm gold) status states */
+.malfoy-status[data-state="waiting"] .s-dot {
+  background: #f0b949;
+  box-shadow: 0 0 10px rgba(240, 185, 73, 0.9);
+  animation: malfoyPulse 0.9s ease-in-out infinite;
+}
+.malfoy-status[data-state="speaking"] {
+  border-color: rgba(235, 196, 108, 0.55);
+  background: rgba(28, 22, 10, 0.68);
+}
+.malfoy-status[data-state="speaking"] .s-dot {
+  background: #f5ce6e;
+  box-shadow: 0 0 12px rgba(245, 206, 110, 0.95);
+}
+@keyframes malfoyPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.38); opacity: 0.65; }
+}
+
+.malfoy-stage .reply-layer {
+  z-index: 2;
+}
+
+/* Understated quick-prompt pills right above the bottom input bar */
+.malfoy-prompts {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 64px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.malfoy-prompts button {
+  appearance: none;
+  border: 1px solid rgba(217, 179, 102, 0.34);
+  background: rgba(10, 18, 16, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(245, 234, 210, 0.92);
+  font-size: 11.5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+.malfoy-prompts button:hover:not(:disabled) {
+  background: rgba(24, 56, 44, 0.84);
+  border-color: rgba(235, 200, 128, 0.72);
+  transform: translateY(-1px);
+}
+.malfoy-prompts button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.malfoy-caption {
+  bottom: 106px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(8, 13, 12, 0.48);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}

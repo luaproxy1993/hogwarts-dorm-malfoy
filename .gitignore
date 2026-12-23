@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+server.log
+tmp_replies/
+/assets/
+__pycache__/
+*.pyc
+extract_sprite.py
+verify_dorm.mjs
+verify_static.mjs

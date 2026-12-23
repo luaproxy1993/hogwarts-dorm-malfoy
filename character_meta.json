@@ -1,0 +1,14 @@
+{
+  "dialog_bot_name": "马尔福大小姐",
+  "preset_id": 365465,
+  "img_id": 902019195,
+  "img_url": "https://media.pixverse.ai/openapi%2F6418d78e-c2bc-42b9-b549-4e99dfe41a58_03aeba325643f5147cf98b926fab787d_auto.png",
+  "tts_speaker": "saturn_zh_female_aojiaonvyou_tob",
+  "aspect_ratio": "9:16",
+  "preprocess_status": "SUCCESS",
+  "anchor": "assets/anchor.png",
+  "created_at": "2026-12-23 Asia/Shanghai",
+  "look": "v2 blonde / golden hair, foyege HP + WLOP",
+  "previous_preset_id": 365464,
+  "updated_at": "2026-12-23 Asia/Shanghai"
+}
