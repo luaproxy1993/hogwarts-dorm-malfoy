@@ -15,7 +15,7 @@ export function createAtmosphere({ dir, winCenter }) {
   const shaftMat = new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: new THREE.Color(0x9ec4ff) },
-      uOpacity: { value: 0.085 },
+      uOpacity: { value: 0.052 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -48,13 +48,14 @@ export function createAtmosphere({ dir, winCenter }) {
     blending: THREE.AdditiveBlending,
   });
 
-  const beamDir = dir.clone().normalize();
+  // Steeper downward slant so moonlight pools softly over the Gothic window sill & study desk only
+  const beamDir = new THREE.Vector3(dir.x * 0.75, -0.76, dir.z * 0.55).normalize();
   const up = new THREE.Vector3(0, 1, 0);
   const quat = new THREE.Quaternion().setFromUnitVectors(up, beamDir.clone().negate());
 
   for (const [ox, oy, rTop, rBot, len] of [
-    [-0.36, 0.12, 0.36, 0.82, 3.1],
-    [0.18, 0.24, 0.42, 0.94, 3.3],
+    [-0.32, 0.06, 0.26, 0.52, 1.55],
+    [0.18, 0.14, 0.30, 0.58, 1.65],
   ]) {
     const geo = new THREE.CylinderGeometry(rTop, rBot, len, 16, 1, true);
     const m = new THREE.Mesh(geo, shaftMat);
@@ -66,7 +67,7 @@ export function createAtmosphere({ dir, winCenter }) {
   group.add(shafts);
 
   // 2. Floating golden dust motes drifting across the warm dorm
-  const count = 95;
+  const count = 64;
   const basePos = new Float32Array(count * 3);
   const pos = new Float32Array(count * 3);
   const phase = new Float32Array(count);
@@ -95,8 +96,8 @@ export function createAtmosphere({ dir, winCenter }) {
       uniform float uTime;
       varying float vAlpha;
       void main() {
-        vAlpha = 0.32 + 0.48 * (0.5 + 0.5 * sin(uTime * 1.4 + aPhase));
-        gl_PointSize = 3.2 + 2.0 * sin(uTime * 0.9 + aPhase);
+        vAlpha = 0.22 + 0.36 * (0.5 + 0.5 * sin(uTime * 1.4 + aPhase));
+        gl_PointSize = 2.6 + 1.4 * sin(uTime * 0.9 + aPhase);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,

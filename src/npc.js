@@ -248,23 +248,40 @@ export function makeNpc({ azimuth }) {
   const up = new THREE.Vector3(0, 0.85, 0.52).normalize();
   for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, up.x, up.y, up.z);
 
-  const baseEmissive = new THREE.Color(0x3a3228);
-  const hoverEmissive = new THREE.Color(0x7c6a4a);
+  const baseEmissive = new THREE.Color(0x24201a);
+  const hoverEmissive = new THREE.Color(0x5c4f38);
 
   const mat = new THREE.MeshLambertMaterial({
     map: tex,
     alphaTest: 0.5,
     transparent: false,
-    side: THREE.DoubleSide,
+    depthWrite: true,
+    depthTest: true,
+    side: THREE.FrontSide,
     emissive: baseEmissive.clone(),
     emissiveMap: tex,
   });
 
   const body = new THREE.Mesh(geo, mat);
   body.userData.noAO = true;
-  body.castShadow = true;
-  body.renderOrder = 2;
+  body.castShadow = false;
+  body.receiveShadow = true;
   root.add(body);
+
+  // Separate invisible alpha-tested shadow caster nudged slightly behind billboard (no self-shadowing)
+  const casterMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    alphaTest: 0.5,
+    colorWrite: false,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const caster = new THREE.Mesh(geo, casterMat);
+  caster.position.z = -0.09;
+  caster.castShadow = true;
+  caster.receiveShadow = false;
+  caster.userData.noAO = true;
+  body.add(caster);
 
   // Soft contact shadow under shoes
   const blob = new THREE.Mesh(
