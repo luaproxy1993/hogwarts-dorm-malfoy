@@ -43,11 +43,14 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.5, 120);
 function applyCamera(w, h) {
   const { target, azimuth, elevation, distance, frustum } = DEFAULT_VIEW;
-  const aspect = w / h;
-  camera.left = (-frustum * aspect) / 2;
-  camera.right = (frustum * aspect) / 2;
-  camera.top = frustum / 2;
-  camera.bottom = -frustum / 2;
+  const aspect = Math.max(0.25, w / Math.max(1, h));
+  // Ensure the full cutaway dorm width fits cleanly on narrow/portrait mobile screens
+  const minWorldWidth = 8.6;
+  const effectiveFrustum = Math.max(frustum, minWorldWidth / aspect);
+  camera.left = (-effectiveFrustum * aspect) / 2;
+  camera.right = (effectiveFrustum * aspect) / 2;
+  camera.top = effectiveFrustum / 2;
+  camera.bottom = -effectiveFrustum / 2;
   camera.position.set(
     target[0] + distance * Math.cos(elevation) * Math.sin(azimuth),
     target[1] + distance * Math.sin(elevation),
@@ -152,13 +155,17 @@ tooltip.id = "npc-tooltip";
 tooltip.textContent = "点击与马尔福大小姐对话";
 document.body.appendChild(tooltip);
 
+const bottomHud = document.createElement("div");
+bottomHud.id = "bottom-hud";
+document.body.appendChild(bottomHud);
+
+mountLofiPlayer(bottomHud);
+
 const summonBtn = document.createElement("button");
 summonBtn.id = "summon-btn";
 summonBtn.type = "button";
 summonBtn.innerHTML = '<span class="dot"></span><span>唤出马尔福大小姐</span>';
-document.body.appendChild(summonBtn);
-
-mountLofiPlayer();
+bottomHud.appendChild(summonBtn);
 
 let lastT = 0;
 let npcHover = false;
@@ -196,14 +203,21 @@ function setHover(on) {
   tooltip.classList.toggle("on", on);
 }
 
-canvas.addEventListener("pointermove", (e) => {
+let tapStart = null;
+canvas.addEventListener("pointerdown", (e) => {
   if (dialogue.isOpen) return;
+  tapStart = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (dialogue.isOpen || e.pointerType === "touch") return;
   setHover(hitNpc(e.clientX, e.clientY));
 });
 canvas.addEventListener("pointerleave", () => setHover(false));
-canvas.addEventListener("click", (e) => {
-  if (dialogue.isOpen) return;
-  if (hitNpc(e.clientX, e.clientY)) {
+canvas.addEventListener("pointerup", (e) => {
+  if (dialogue.isOpen || !tapStart) return;
+  const dist = Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y);
+  tapStart = null;
+  if (dist < 14 && hitNpc(e.clientX, e.clientY)) {
     dialogue.open();
   }
 });

@@ -12,7 +12,7 @@ const TRACKS = [
   { title: "Wallpaper · Lofi", src: t5 },
 ];
 
-export function mountLofiPlayer() {
+export function mountLofiPlayer(parent = document.body) {
   const bar = document.createElement("aside");
   bar.id = "lofi-bar";
   bar.setAttribute("aria-label", "宿舍背景音乐");
@@ -21,7 +21,7 @@ export function mountLofiPlayer() {
     <button type="button" data-act="next" title="下一曲">⏭</button>
     <span class="lofi-title"></span>
   `;
-  document.body.appendChild(bar);
+  parent.appendChild(bar);
 
   const playBtn = bar.querySelector('[data-act="play"]');
   const nextBtn = bar.querySelector('[data-act="next"]');

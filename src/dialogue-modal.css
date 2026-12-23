@@ -41,12 +41,25 @@ canvas#dorm-canvas {
   opacity: 1;
 }
 
-/* Discreet bottom-left Lofi music pill */
-#lofi-bar {
+/* Unified responsive bottom HUD bar (zero overlap on any screen width) */
+#bottom-hud {
   position: fixed;
   left: 18px;
-  bottom: 18px;
+  right: 18px;
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   z-index: 18;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+/* Discreet bottom-left Lofi music pill */
+#lofi-bar {
+  pointer-events: auto;
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -85,10 +98,9 @@ canvas#dorm-canvas {
 
 /* Discreet bottom-right secondary summon button */
 #summon-btn {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 18;
+  pointer-events: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
   appearance: none;
   display: flex;
   align-items: center;
@@ -397,4 +409,80 @@ canvas#dorm-canvas {
   background: rgba(8, 13, 12, 0.48);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+}
+
+
+/* Mobile Portrait & Narrow Viewport Adaptation */
+@media (max-width: 640px) {
+  #bottom-hud {
+    left: 12px;
+    right: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+  #lofi-bar {
+    padding: 6px 10px;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  #lofi-bar button {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  #lofi-bar .lofi-title {
+    max-width: 104px;
+    padding: 0 2px;
+  }
+  #summon-btn {
+    padding: 8px 13px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  #malfoy-overlay {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 8px calc(10px + env(safe-area-inset-bottom, 0px)) 8px;
+    height: 100dvh;
+  }
+  .malfoy-stage {
+    height: min(94dvh, calc((100vw - 16px) * 16 / 9));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 16px);
+    border-radius: 18px;
+  }
+  .malfoy-prompts {
+    left: 10px;
+    right: 10px;
+    bottom: 62px;
+    gap: 5px;
+  }
+  .malfoy-prompts button {
+    font-size: 11.5px;
+    padding: 6px 10px;
+  }
+  .malfoy-bar {
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .malfoy-bar input {
+    font-size: 14.5px;
+  }
+  .malfoy-caption {
+    left: 12px;
+    right: 12px;
+    bottom: 104px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 380px) {
+  #lofi-bar .lofi-title {
+    max-width: 66px;
+  }
+  #summon-btn {
+    padding: 8px 11px;
+    font-size: 12px;
+  }
 }

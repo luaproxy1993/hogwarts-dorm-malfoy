@@ -125,27 +125,28 @@ export function makeStarryBackdrop() {
         // 4. Ultra-subtle antique gold & silver celestial astrolabe filigree in outer corners
         vec3 goldTint = vec3(0.62, 0.49, 0.26);
         vec3 silverTint = vec3(0.48, 0.58, 0.76);
+        float halfW = min(uAspect * 0.5, 0.90);
+        float rScale = clamp(uAspect * 0.75, 0.52, 1.0);
 
         // Upper-left delicate astrolabe arcs
-        vec2 ulC = vec2(-0.88, 0.48);
+        vec2 ulC = vec2(-halfW * 0.98, 0.48);
         float ulArcs =
-          arcRing(p, ulC, 0.34, 0.0022) +
-          arcRing(p, ulC, 0.46, 0.0018) * 0.75 +
-          arcRing(p, ulC, 0.58, 0.0015) * 0.45;
-        // Subtle radial degree ticks on the 0.46 ring
+          arcRing(p, ulC, 0.34 * rScale, 0.0022) +
+          arcRing(p, ulC, 0.46 * rScale, 0.0018) * 0.75 +
+          arcRing(p, ulC, 0.58 * rScale, 0.0015) * 0.45;
         float angUL = atan(p.y - ulC.y, p.x - ulC.x);
-        float tickUL = smoothstep(0.92, 0.99, cos(angUL * 24.0)) * arcRing(p, ulC, 0.46, 0.014);
+        float tickUL = smoothstep(0.92, 0.99, cos(angUL * 24.0)) * arcRing(p, ulC, 0.46 * rScale, 0.014);
         col += goldTint * (ulArcs * 0.048 + tickUL * 0.032) * outerMask;
 
-        // Upper-right & lower-right faint celestial arcs + constellation lines
-        vec2 urC = vec2(0.92, 0.44);
+        // Upper-right faint celestial arcs + constellation lines
+        vec2 urC = vec2(halfW * 1.02, 0.44);
         float urArcs =
-          arcRing(p, urC, 0.30, 0.0020) +
-          arcRing(p, urC, 0.44, 0.0016) * 0.65;
+          arcRing(p, urC, 0.30 * rScale, 0.0020) +
+          arcRing(p, urC, 0.44 * rScale, 0.0016) * 0.65;
         col += silverTint * urArcs * 0.045 * outerMask;
 
         // Delicate constellation segments in upper-right margin
-        vec2 c1 = vec2(0.56, 0.38), c2 = vec2(0.68, 0.32), c3 = vec2(0.77, 0.20), c4 = vec2(0.64, 0.16);
+        vec2 c1 = vec2(halfW * 0.56, 0.38), c2 = vec2(halfW * 0.74, 0.33), c3 = vec2(halfW * 0.86, 0.24), c4 = vec2(halfW * 0.68, 0.21);
         float cLines =
           smoothstep(0.0022, 0.0005, segDist(p, c1, c2)) +
           smoothstep(0.0022, 0.0005, segDist(p, c2, c3)) +
@@ -158,7 +159,7 @@ export function makeStarryBackdrop() {
         col += goldTint * (cLines * 0.042 + cNodes * 0.16) * outerMask;
 
         // Subtle constellation in lower-left margin
-        vec2 l1 = vec2(-0.76, -0.18), l2 = vec2(-0.64, -0.26), l3 = vec2(-0.56, -0.37);
+        vec2 l1 = vec2(-halfW * 0.82, -0.24), l2 = vec2(-halfW * 0.64, -0.30), l3 = vec2(-halfW * 0.52, -0.39);
         float lLines =
           smoothstep(0.0022, 0.0005, segDist(p, l1, l2)) +
           smoothstep(0.0022, 0.0005, segDist(p, l2, l3));
