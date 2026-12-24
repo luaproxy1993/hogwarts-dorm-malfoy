@@ -41,6 +41,7 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
 
   overlay.innerHTML = `
     <div class="malfoy-stage">
+      <picture class="anchor-pic"><source srcset="./assets/loop_anchor.webp" type="image/webp" /><img class="layer anchor-bg on" src="./assets/loop_anchor.png" alt="" decoding="sync" fetchpriority="high" /></picture>
       <video id="malfoy-idleA" class="layer" muted playsinline preload="auto" poster="./assets/loop_anchor.png"></video>
       <video id="malfoy-idleB" class="layer" muted playsinline preload="auto" poster="./assets/loop_anchor.png"></video>
       <video id="malfoy-reply" class="layer reply-layer" playsinline preload="auto" poster="./assets/loop_anchor.png"></video>
@@ -138,33 +139,35 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
     if (t && ms) captionTimer = setTimeout(() => { caption.hidden = true; }, ms);
   }
 
-  function preloadAll() {
-    if (preloadPromise) return preloadPromise;
-    preloadPromise = (async () => {
-      if (useLiveR2) {
-        try {
-          const r = await fetch("./api/config");
-          if (r.ok) {
-            const j = await r.json();
-            if (j.idle_clips) j.idle_clips = j.idle_clips.map((u) => (u.startsWith("/") ? "." + u : u));
-            cfg = { ...cfg, ...j };
-          }
-        } catch {}
+  // Sequential, low-priority background cache (1 clip at a time) — never blocks playback.
+  let bgStarted = false;
+  async function loadConfigOnce() {
+    if (!useLiveR2) return;
+    try {
+      const r = await fetch("./api/config");
+      if (r.ok) {
+        const j = await r.json();
+        if (j.idle_clips) j.idle_clips = j.idle_clips.map((u) => (u.startsWith("/") ? "." + u : u));
+        cfg = { ...cfg, ...j };
       }
-      const urls = [...cfg.idle_clips, ...REPLIES.map((r) => r.src)];
-      await Promise.all(urls.map(async (u) => {
-        try {
-          const r = await fetch(u);
-          if (!r.ok) throw new Error(r.status);
-          const b = await r.blob();
-          blobs[u] = URL.createObjectURL(b);
-        } catch {
-          blobs[u] = u;
-        }
-      }));
-      preloaded = true;
-    })();
-    return preloadPromise;
+    } catch {}
+  }
+  async function backgroundCache(priority = []) {
+    if (bgStarted) return;
+    bgStarted = true;
+    await loadConfigOnce();
+    const urls = [...new Set([...priority, ...REPLIES.map((r) => r.src), ...cfg.idle_clips])];
+    for (const u of urls) {
+      if (blobs[u]) continue;
+      try {
+        const r = await fetch(u);
+        if (!r.ok) throw new Error(r.status);
+        blobs[u] = URL.createObjectURL(await r.blob());
+      } catch {
+        blobs[u] = u;
+      }
+    }
+    preloaded = true;
   }
 
   function tierOf(k) {
@@ -193,38 +196,82 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
     return k;
   }
 
-  function loadInto(v, k) {
-    return new Promise((res) => {
-      const src = blobs[cfg.idle_clips[k]] || cfg.idle_clips[k];
-      if (v.dataset.clip === String(k) && v.readyState >= 3) return res();
-      v.dataset.clip = String(k);
-      v.src = src;
-      const done = () => {
-        v.removeEventListener("canplaythrough", done);
-        v.removeEventListener("loadeddata", done);
-        res();
-      };
-      v.addEventListener("canplaythrough", done);
-      v.addEventListener("loadeddata", done);
-      v.load();
+  /** Load the upcoming clip into the hidden back buffer only after the visible clip is fully buffered. */
+  function preloadBackWhenReady(visible, back) {
+    const visibleClip = visible.dataset.clip;
+    whenFullyBuffered(visible).then(() => {
+      if (!isOpen || playingReply) return;
+      if (visible.dataset.clip !== visibleClip || vids[front] !== visible) return;
+      if (back.dataset.next === undefined) return;
+      loadInto(back, Number(back.dataset.next)).then(() => backgroundCache());
     });
   }
 
-  function loadReplyVideo(reply) {
+  function whenFullyBuffered(v, timeoutMs = 12000) {
     return new Promise((res) => {
-      const src = blobs[reply.src] || reply.src;
-      if (replyVid.dataset.replyId === reply.id && replyVid.readyState >= 3) return res();
-      replyVid.dataset.replyId = reply.id;
-      replyVid.src = src;
-      const done = () => {
-        replyVid.removeEventListener("canplaythrough", done);
-        replyVid.removeEventListener("loadeddata", done);
+      let done = false;
+      const fin = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        v.removeEventListener("progress", check);
+        v.removeEventListener("ended", fin);
         res();
       };
-      replyVid.addEventListener("canplaythrough", done);
-      replyVid.addEventListener("loadeddata", done);
-      replyVid.load();
+      const check = () => {
+        try {
+          // (readyState can read 4 before the whole file arrived on non-range servers, so check buffered range)
+          if (v.duration && v.buffered.length && v.buffered.end(v.buffered.length - 1) >= v.duration - 0.2) fin();
+        } catch {}
+      };
+      const timer = setTimeout(fin, timeoutMs);
+      v.addEventListener("progress", check);
+      v.addEventListener("ended", fin);
+      check();
     });
+  }
+
+  function waitReady(v, timeoutMs = 10000) {
+    return new Promise((res) => {
+      if (v.readyState >= 2) return res(true);
+      let done = false;
+      const fin = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        v.removeEventListener("loadeddata", onOk);
+        v.removeEventListener("canplay", onOk);
+        v.removeEventListener("error", onErr);
+        res(ok);
+      };
+      const onOk = () => fin(true);
+      const onErr = () => fin(false);
+      const timer = setTimeout(() => fin(v.readyState >= 2), timeoutMs);
+      v.addEventListener("loadeddata", onOk);
+      v.addEventListener("canplay", onOk);
+      v.addEventListener("error", onErr);
+    });
+  }
+
+  function loadInto(v, k) {
+    const src = blobs[cfg.idle_clips[k]] || cfg.idle_clips[k];
+    if (v.dataset.clip === String(k) && v.readyState >= 2 && !v.error) return Promise.resolve(true);
+    v.dataset.clip = String(k);
+    v.preload = "auto";
+    v.src = src;
+    const p = waitReady(v);
+    v.load();
+    return p;
+  }
+
+  function loadReplyVideo(reply) {
+    const src = blobs[reply.src] || reply.src;
+    if (replyVid.dataset.replyId === reply.id && replyVid.readyState >= 2 && !replyVid.error) return Promise.resolve(true);
+    replyVid.dataset.replyId = reply.id;
+    replyVid.src = src;
+    const p = waitReady(replyVid, 15000);
+    replyVid.load();
+    return p;
   }
 
   function waitFirstFrame(v) {
@@ -256,7 +303,8 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
     const a = vids[front];
     const b = vids[1 - front];
     try {
-      await loadReplyVideo(reply);
+      const ok = await loadReplyVideo(reply);
+      if (!ok && replyVid.readyState < 2) throw new Error("reply video failed to load");
       replyVid.muted = false;
       replyVid.currentTime = 0;
       await replyVid.play().catch(async () => {
@@ -277,7 +325,9 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
       // Preload a guaranteed calm clip into back buffer for seamless return
       const nextCalm = pickNext(true);
       b.dataset.next = String(nextCalm);
-      loadInto(b, nextCalm);
+      whenFullyBuffered(replyVid).then(() => {
+        if (isOpen && playingReply && b.dataset.clip !== String(nextCalm)) loadInto(b, nextCalm);
+      });
     } catch (e) {
       console.error("enterReply failed", e);
       playingReply = false;
@@ -312,7 +362,7 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
 
       const nn = pickNext();
       vids[1 - front].dataset.next = String(nn);
-      loadInto(vids[1 - front], nn);
+      preloadBackWhenReady(b, vids[1 - front]);
     } finally {
       setTimeout(() => { switching = false; }, 120);
     }
@@ -347,7 +397,7 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
       clipTag.textContent = "idle 0" + (nk + 1) + " · " + tierOf(nk);
       const nn = pickNext();
       a.dataset.next = String(nn);
-      loadInto(a, nn);
+      preloadBackWhenReady(b, a);
     } finally {
       setTimeout(() => { switching = false; }, 120);
     }
@@ -372,22 +422,44 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
   }));
 
   async function startIdle() {
-    await preloadAll();
+    // Instant, non-blocking: stream the first calm clip natively (HTTP range + faststart),
+    // the anchor <img> underneath keeps Miss Malfoy visible until the first frame arrives.
     if (!isOpen) return;
     if (!idleStarted) {
       idleStarted = true;
       const k = pickNext(true);
       curClip = k;
       const a = vids[front];
-      await loadInto(a, k);
-      a.currentTime = 0;
-      await a.play().catch(() => {});
-      a.classList.add("on");
+      a.muted = true;
+      const ready = loadInto(a, k);
+      a.play().catch(() => {});
+      const ok = await ready;
+      if (!isOpen) return;
+      if (!playingReply) await a.play().catch(() => {});
+      const reveal = () => { if (isOpen && !playingReply) a.classList.add("on"); };
+      if (a.requestVideoFrameCallback) a.requestVideoFrameCallback(() => reveal());
+      else reveal();
+      reveal();
       played.push(k);
       clipTag.textContent = "idle 0" + (k + 1) + " · " + tierOf(k);
+      if (!ok) simLog.push({ event: "first_clip_load_failed", clip: k, at: Date.now() });
+      // If the user already asked something while the first clip was loading, answer now.
+      if (pendingReply && !playingReply) {
+        const rep = pendingReply;
+        pendingReply = null;
+        enterReply(rep);
+      }
+      // Preload only the next clip into the back buffer, then cache the rest one at a time.
       const nk = pickNext();
-      await loadInto(vids[1 - front], nk);
       vids[1 - front].dataset.next = String(nk);
+      // Don't let the back-buffer download compete with the clip that is playing:
+      // start it only once the front clip is fully buffered (or ended / timed out).
+      whenFullyBuffered(a).then(() => {
+        if (!isOpen || playingReply) return;
+        const back = vids[1 - front];
+        const want = Number(back.dataset.next ?? nk);
+        loadInto(back, want).then(() => backgroundCache([cfg.idle_clips[want]]));
+      });
     } else {
       const a = vids[front];
       a.classList.add("on");
@@ -410,12 +482,20 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
   async function queueSimulatedReply(text, explicitIdx = null) {
     if (playingReply || pendingReply) return;
     const reply = chooseReplyForText(text, explicitIdx);
-    pendingReply = reply;
-    setStatus("waiting");
     say("你：「" + text + "」", 2800);
     simLog.push({ event: "queued_reply", id: reply.id, text, at: Date.now() });
     // Preload immediately inside the user click/submit gesture
     loadReplyVideo(reply);
+    const a = vids[front];
+    const idleRunning = idleStarted && !a.paused && a.readyState >= 2 && a.duration && a.currentTime < a.duration - 0.1;
+    if (!idleRunning) {
+      // First idle clip hasn't started (slow network) — don't wait forever for a paused clip's tail.
+      pendingReply = null;
+      await enterReply(reply);
+      return;
+    }
+    pendingReply = reply;
+    setStatus("waiting");
   }
 
   // ---------- Optional Live PixVerse R2 + Agora RTC (?mode=r2) ----------
@@ -627,8 +707,6 @@ export function createMalfoyDialogue({ onOpen, onClose } = {}) {
   closeBtn.addEventListener("click", close);
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen) close(); });
-
-  preloadAll();
 
   const apiObj = {
     open,

@@ -181,6 +181,9 @@ canvas#dorm-canvas {
   pointer-events: none;
 }
 .malfoy-stage .layer.on { opacity: 1; }
+/* Permanent anchor portrait underneath both idle <video> layers: visible instantly, never a black screen */
+.malfoy-stage .anchor-bg { z-index: 0; opacity: 1; background: #080d0b; }
+.malfoy-stage video.layer { z-index: 1; }
 .malfoy-stage .live {
   z-index: 3;
   transition: opacity 0.4s ease;
@@ -486,3 +489,5 @@ canvas#dorm-canvas {
     font-size: 12px;
   }
 }
+
+.malfoy-stage .anchor-pic { position: absolute; inset: 0; z-index: 0; display: block; pointer-events: none; }
